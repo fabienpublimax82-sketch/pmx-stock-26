@@ -256,7 +256,7 @@ nav.bar .n[hidden]{display:none}
 
 <script>
 "use strict";
-var KEY = "publimax_stock_v1";
+var KEY = "publimax_stock_v1", APPV = "v7";
 var MATORDER = ["PVC","PVC KOMACEL","MPLI","PETG","PC","PC UV","PMMA","ALU","CSTEEL","ALU COMPOSITE"];
 /* Inventaire du 05/11/2026 (2 feuilles) : [matiere, epaisseur, couleur, taille, plaques, chutes, note, a commander, taille chute, famille] */
 var SEED = [
@@ -677,6 +677,7 @@ function renderSet(){
   var li = S.lastImp;
   h += '<div class="set"><h3>Importer l\'inventaire Excel</h3><p>Fichier de comptage (.xlsx). Seul l\'onglet le plus récent est lu, et ses quantités <b>remplacent</b> celles de l\'appli. Tu vois tout avant d\'appliquer.' + (li ? '<br>Dernier import : onglet « ' + esc(li.sheet) + ' », le ' + dfull(li.t) + ' à ' + hm(li.t) + '.' : '') + '</p><label class="btn main" style="display:block;text-align:center">Choisir le fichier Excel<input id="sxls" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label></div>';
   h += '<div class="set"><h3>Repartir de l\'inventaire du ' + esc(S.seed) + '</h3><p>Efface les quantités, les mouvements, les commandes, les livraisons et les photos, et recharge la liste de départ. Les fournisseurs sont effacés aussi.</p><button class="btn danger" type="button" data-act="reset" id="sreset">Tout remettre à zéro</button></div>';
+  h += '<p style="text-align:center;font-size:12px;color:var(--muted)">Publimax stock · version ' + APPV + '</p>';
   $("#main").innerHTML = h;
 }
 
@@ -1590,22 +1591,51 @@ function openChu(id){ CV = {id:id}; DV = null; PV = null; renderChu(); showSh2()
 function renderChu(){
   var l = byId(CV.id); if (!l){ closeSh2(); return; }
   var cs = chutesOf(l);
-  var h = '<h2>' + IC.chu + ' Chutes · ' + esc(l.mat + " " + title(l)) + '</h2><p style="font-size:13px;color:var(--muted);margin:0 0 10px">Taille en mm. « Découpe » = la partie retirée de la chute (laisser vide si aucune).</p>';
+  var h = '<h2>' + IC.chu + ' Chutes · ' + esc((l.mat + " " + title(l)).replace(/[\s·]+$/, "")) + '</h2><p style="font-size:13px;color:var(--muted);margin:0 0 10px">Taille en mm. « Découpe » = la partie retirée de la chute (laisser vide si aucune).</p>';
   if (!cs.length) h += '<div class="empty">Aucune chute.</div>';
   cs.forEach(function(c){
-    h += '<div class="row" style="flex-wrap:wrap"><div class="info" style="flex:1 1 100%;display:flex;gap:8px"><input data-ch="chf" data-id="' + c.id + '" value="' + esc(c.fmt) + '" placeholder="taille" aria-label="Taille" style="flex:1;min-width:0;padding:9px;border:1px solid var(--line);border-radius:6px;background:var(--bg)"><input data-ch="chd" data-id="' + c.id + '" value="' + esc(c.dec || "") + '" placeholder="découpe" aria-label="Découpe" style="flex:1;min-width:0;padding:9px;border:1px solid var(--line);border-radius:6px;background:var(--bg)"></div>' +
+    var g = chGeo(c), lk = g.kind === "L" && !g.err;
+    h += '<div class="row" style="flex-wrap:wrap"><div style="flex:1 1 100%;display:flex;gap:10px;align-items:center">' + (lk ? '<button type="button" data-a="chcor" data-id="' + c.id + '" aria-label="Changer le coin de la découpe" style="flex:none;padding:2px;border:0;background:none">' + chSvg(c, g) + '</button>' : '<span style="flex:none;padding:2px">' + chSvg(c, g) + '</span>') + '<div style="font-size:13px;font-weight:bold;' + (g.err ? 'color:var(--bad)' : '') + '">' + esc(g.err || g.txt) + (lk ? '<div style="font-weight:normal;color:var(--muted);font-size:12px">Touche le dessin pour changer le coin</div>' : '') + '</div></div><div class="info" style="flex:1 1 100%;display:flex;gap:8px"><input data-ch="chf" data-id="' + c.id + '" value="' + esc(c.fmt) + '" placeholder="taille" aria-label="Taille" style="flex:1;min-width:0;padding:9px;border:1px solid var(--line);border-radius:6px;background:var(--bg)"><input data-ch="chd" data-id="' + c.id + '" value="' + esc(c.dec || "") + '" placeholder="découpe" aria-label="Découpe" style="flex:1;min-width:0;padding:9px;border:1px solid var(--line);border-radius:6px;background:var(--bg)"></div>' +
       '<div class="qty" style="margin-left:auto"><button type="button" data-a="chm" data-id="' + c.id + '" data-v="-1" aria-label="Moins">−</button><input class="qi" inputmode="numeric" data-ch="chq" data-id="' + c.id + '" value="' + c.qty + '" aria-label="Quantité"><button type="button" data-a="chm" data-id="' + c.id + '" data-v="1" aria-label="Plus">+</button></div><button class="btn danger" type="button" data-a="chdel" data-id="' + c.id + '" style="flex:none;padding:8px 12px">Suppr.</button></div>';
   });
   h += '<div class="set" style="margin-top:12px"><h3>Ajouter une chute</h3><div class="inline" style="margin-bottom:8px"><input id="chnf" placeholder="taille ex. 1200x2000"><input id="chnd" placeholder="découpe (option)"></div><label class="chk"><input type="checkbox" id="chnr"> Taillée dans une plaque : retirer 1 plaque du stock</label><div class="btns" style="margin-top:8px"><button class="btn" type="button" data-a="chadd">Ajouter</button></div></div>';
   h += '<div class="btns"><button class="btn main" type="button" data-a="close2">Fermer</button></div>';
   $("#sh2p").innerHTML = h;
 }
+/* forme restante : rectangle si la decoupe prend toute une cote, sinon L (decoupe supposee dans un coin) */
+function dims(f){ var m = /^(\d+)x(\d+)$/.exec(f || ""); return m ? [+m[1], +m[2]] : null; }
+function m2(a){ return (a / 1e6).toFixed(2).replace(".", ","); }
+function chGeo(c){
+  var o = dims(c.fmt); if (!o) return {err:"taille à préciser"};
+  var W = o[0], H = o[1], g = {W:W, H:H};
+  if (!c.dec){ g.kind = "rect"; g.txt = "Rectangle " + W + "x" + H + " · " + m2(W * H) + " m²"; return g; }
+  var d = dims(c.dec); if (!d) return {err:"découpe illisible", W:W, H:H};
+  var cw = d[0], chh = d[1];
+  if (cw > W || chh > H){ if (chh <= W && cw <= H){ var t = cw; cw = chh; chh = t; } else return {err:"Découpe " + c.dec + " plus grande que la chute " + c.fmt + " : à corriger", W:W, H:H}; }
+  g.cw = cw; g.ch = chh;
+  if (cw === W && chh === H) return {err:"la découpe fait toute la chute : à corriger", W:W, H:H};
+  if (cw === W){ g.kind = "rect"; g.full = "h"; g.txt = "Rectangle " + W + "x" + (H - chh) + " · " + m2(W * (H - chh)) + " m²"; return g; }
+  if (chh === H){ g.kind = "rect"; g.full = "w"; g.txt = "Rectangle " + (W - cw) + "x" + H + " · " + m2((W - cw) * H) + " m²"; return g; }
+  g.kind = "L"; g.txt = "En L · utile " + (W - cw) + "x" + H + " ou " + W + "x" + (H - chh) + " · " + m2(W * H - cw * chh) + " m²"; return g;
+}
+function chSvg(c, g){
+  if (!g.W) return "";
+  var s = Math.min(96 / g.W, 64 / g.H), w = Math.max(8, g.W * s), h = Math.max(8, g.H * s), col = colorOf(c), cor = c.cor || "tr", n = "";
+  if (g.cw && !g.err){
+    var nw = g.cw * s, nh = g.ch * s, x = 0, y = 0;
+    if (g.full === "h"){ nw = w; } else if (g.full === "w"){ nh = h; x = w - nw; }
+    else { x = cor.charAt(1) === "r" ? w - nw : 0; y = cor.charAt(0) === "b" ? h - nh : 0; }
+    n = '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + nw.toFixed(1) + '" height="' + nh.toFixed(1) + '" fill="var(--surface)" stroke="var(--bad)" stroke-dasharray="3 2"/>';
+  }
+  return '<svg width="' + (w + 2).toFixed(0) + '" height="' + (h + 2).toFixed(0) + '" viewBox="-1 -1 ' + (w + 2).toFixed(1) + ' ' + (h + 2).toFixed(1) + '"><rect width="' + w.toFixed(1) + '" height="' + h.toFixed(1) + '" fill="' + col + '" stroke="var(--fg)" stroke-width="1"/>' + n + '</svg>';
+}
+A.chcor = function(b){ var c = byId(b.dataset.id); if (!c) return; var o = ["tr", "br", "bl", "tl"]; c.cor = o[(o.indexOf(c.cor || "tr") + 1) % 4]; save(); renderChu(); };
 function chFmt(v){ return String(v || "").trim().toLowerCase().replace(/\s+/g, "").replace(/[×*]/g, "x"); }
 A.chuopen = function(b){ openChu(b.dataset.id); };
 A.chm = function(b){ var c = byId(b.dataset.id); if (!c) return; var nq = Math.max(0, c.qty + (+b.dataset.v)); if (nq === c.qty) return; snapshot(); addLog(c.id, +b.dataset.v > 0 ? "entree" : "sortie", nq - c.qty, nq); c.qty = nq; save(); renderChu(); };
 CH.chq = function(t){ var c = byId(t.dataset.id); if (!c) return; var nq = Math.max(0, num(t.value, c.qty)); if (nq === c.qty) return; snapshot(); addLog(c.id, "comptage", nq - c.qty, nq); c.qty = nq; save(); renderChu(); };
-CH.chf = function(t){ var c = byId(t.dataset.id); if (c){ c.fmt = chFmt(t.value); save(); } };
-CH.chd = function(t){ var c = byId(t.dataset.id); if (c){ c.dec = chFmt(t.value); save(); } };
+CH.chf = function(t){ var c = byId(t.dataset.id); if (c){ c.fmt = chFmt(t.value); save(); renderChu(); } };
+CH.chd = function(t){ var c = byId(t.dataset.id); if (c){ c.dec = chFmt(t.value); save(); renderChu(); } };
 A.chdel = function(b){ snapshot(); S.lines = S.lines.filter(function(x){ return x.id !== b.dataset.id; }); save(); renderChu(); toast("Chute supprimée", true); };
 A.chadd = function(){
   var l = byId(CV.id), f = chFmt($("#chnf").value); if (!l) return;
