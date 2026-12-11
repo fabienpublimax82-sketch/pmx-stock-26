@@ -179,6 +179,7 @@ details.wk .sum{display:block;font-weight:normal;font-size:13px;color:var(--mute
 .slot .mv:disabled{opacity:.3}
 .pallet{display:flex;justify-content:space-between;height:22px;margin-top:2px;padding:0 6px;border-top:6px solid #A8793F;background:linear-gradient(#C49A5E,#A8793F)}
 .pallet i{width:18%;background:#7A5528}
+.cq{display:flex;align-items:center;justify-content:center;width:62px;height:46px;border:1px dashed var(--line);border-radius:8px;font-size:20px;font-weight:bold;color:var(--muted)}
 .tag{display:inline-block;margin:3px 5px 0 0;padding:0 8px;border-radius:10px;font-size:12px;font-weight:bold;background:rgba(127,127,127,.25)}
 .seg2{display:flex;gap:6px;margin-bottom:10px}
 #pv{background:rgba(0,0,0,.85);align-items:center}
@@ -256,7 +257,7 @@ nav.bar .n[hidden]{display:none}
 
 <script>
 "use strict";
-var KEY = "publimax_stock_v1", APPV = "v7";
+var KEY = "publimax_stock_v1", APPV = "v8";
 var MATORDER = ["PVC","PVC KOMACEL","MPLI","PETG","PC","PC UV","PMMA","ALU","CSTEEL","ALU COMPOSITE"];
 /* Inventaire du 05/11/2026 (2 feuilles) : [matiere, epaisseur, couleur, taille, plaques, chutes, note, a commander, taille chute, famille] */
 var SEED = [
@@ -448,7 +449,7 @@ function save(){
   try { localStorage.setItem(KEY, JSON.stringify(S)); storeOk = true; } catch (e) { storeOk = false; }
 }
 function label(l){ return ((l.chute ? "CHUTE " : "") + l.mat + " " + (l.ep ? l.ep + " mm " : "") + l.coul + " " + (l.fmt || "") + (l.dec ? " (-" + l.dec + ")" : "")).replace(/\s+/g, " ").trim(); }
-function title(l){ return (l.ep ? l.ep + " mm · " : "") + l.coul; }
+function title(l){ return [l.ep ? l.ep + " mm" : "", l.coul].filter(Boolean).join(" · "); }
 function fmtShow(f){ return String(f || "").replace(/x/i, " x "); }
 function under(l){ return !l.chute && l.seuil != null && l.qty <= l.seuil; }
 function needs(l){ return !l.chute && ((l.plan || 0) > 0 || (l.seuil != null && (l.qty + (l.pend || 0)) <= l.seuil)); }
@@ -516,7 +517,12 @@ function render(){
   renderBadge();
 }
 function lineText(l){ return (label(l) + " " + l.note + " " + supName(l.sup) + " " + (l.loc || []).map(locTxt).join(" ")).toLowerCase(); }
+function vCardHtml(v){
+  var n = v.cs.reduce(function(a, c){ return a + c.qty; }, 0);
+  return '<article class="card" style="--tc:' + colorOf(v) + '">' + plHtml(v) + '<div class="info"><div data-a="chuopen" data-id="' + v.id + '"><div class="t">' + esc(title(v)) + '</div><div class="s">pas de plaque entière</div></div><div class="ics"><button class="ic" type="button" data-a="chuopen" data-id="' + v.id + '" aria-label="Voir les chutes">' + IC.chu + '<span>' + n + ' chute' + (n > 1 ? "s" : "") + '</span></button></div></div><div class="qty"><span class="cq" title="Chutes seulement">C</span></div></article>';
+}
 function cardHtml(l){
+  if (l.virt) return vCardHtml(l);
   var b = "";
   if (under(l)) b += '<span class="badge bad">Sous seuil</span>';
   if ((l.plan || 0) > 0) b += '<span class="badge warn">A commander : ' + l.plan + '</span>';
@@ -526,15 +532,22 @@ function cardHtml(l){
   return '<article class="card' + (under(l) ? " low" : "") + (l.chute ? " chute" : "") + '" style="--tc:' + colorOf(l) + '">' + plHtml(l) + '<div class="info"><div data-edit="' + l.id + '"><div class="t">' + esc(title(l)) + '</div><div class="s">' +
     (l.fmt ? esc(fmtShow(l.fmt)) + (l.dec ? ' (découpe ' + esc(fmtShow(l.dec)) + ')' : '') : (l.chute ? "taille à préciser" : "")) + (l.seuil != null ? ' · seuil ' + l.seuil : '') + (l.sup ? ' · ' + esc(supName(l.sup)) : '') + (l.note ? ' · ' + esc(l.note) : '') + '</div>' + (tg || b ? '<div>' + tg + b + '</div>' : '') + '</div>' + icsHtml(l) + '</div>' +
     '<div class="qty"><button type="button" data-d="-1" data-id="' + l.id + '" aria-label="Retirer une plaque">−</button>' +
-    '<input class="qi" inputmode="numeric" data-id="' + l.id + '" value="' + l.qty + '" aria-label="Quantité">' +
+    '<input class="qi" inputmode="numeric" data-id="' + l.id + '" value="' + (!l.chute && l.qty === 0 && chutesOf(l).length ? "C" : l.qty) + '" aria-label="Quantité">' +
     '<button type="button" data-d="1" data-id="' + l.id + '" aria-label="Ajouter une plaque">+</button></div></article>';
 }
 function renderStock(){
   var mats = [], q = F.q.toLowerCase(), byZone = F.by === "zone";
   S.lines.slice().sort(sortLines).forEach(function(l){ if (mats.indexOf(l.mat) < 0) mats.push(l.mat); });
   var ls = S.lines.filter(function(l){
-    return (byZone || !F.mat || l.mat === F.mat) && (F.chu ? l.chute : (!l.chute || F.q || !hasParent(l))) && (!F.low || under(l) || l.pend > 0 || (l.plan || 0) > 0) && (!q || lineText(l).indexOf(q) >= 0);
-  }).sort(sortLines);
+    return (byZone || !F.mat || l.mat === F.mat) && (F.chu ? l.chute : !l.chute) && (!F.low || under(l) || l.pend > 0 || (l.plan || 0) > 0) && (!q || lineText(l).indexOf(q) >= 0);
+  });
+  /* chutes sans plaque entiere : une seule carte par matiere, quantite "C" */
+  if (!F.chu && !F.low){
+    var vg = {};
+    S.lines.forEach(function(c){ if (!c.chute || hasParent(c)) return; var k = ck(c); if (!vg[k]) vg[k] = {virt:true, id:c.id, mat:c.mat, ep:c.ep, coul:c.coul, fam:c.fam, fmt:"", note:"", sup:c.sup, loc:c.loc || [], chute:false, qty:0, cs:[]}; vg[k].cs.push(c); });
+    Object.keys(vg).forEach(function(k){ var v = vg[k]; if ((byZone || !F.mat || v.mat === F.mat) && (!q || v.cs.some(function(c){ return lineText(c).indexOf(q) >= 0; }))) ls.push(v); });
+  }
+  ls.sort(sortLines);
   var h = "";
   if (S.hint) h += '<div class="hint"><span>Départ : inventaire du ' + esc(S.seed) + ', lu sur tes photos, avec la colonne « à commander S46 » reprise. Vérifie les lignes. Les seuils sont vides : touche une ligne pour en fixer un, ou règle-les d\'un coup dans Réglages.</span><button type="button" data-act="hint">OK</button></div>';
   if (!storeOk) h += '<div class="hint" style="background:var(--bad-soft)"><span>Ce navigateur refuse d\'enregistrer. Les chiffres seront perdus à la fermeture. Sors du mode privé.</span></div>';
