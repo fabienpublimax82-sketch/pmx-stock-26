@@ -168,6 +168,17 @@ details.wk .sum{display:block;font-weight:normal;font-size:13px;color:var(--mute
 .locrow select{flex:1 1 0;min-width:0;padding:10px 8px;background:var(--bg);border:1px solid var(--line);border-radius:6px}
 .locrow input{flex:0 0 58px;width:58px;padding:10px 6px;text-align:center;background:var(--bg);border:1px solid var(--line);border-radius:6px}
 .locrow .lc{flex:0 0 64px}
+.ics{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
+.ic{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 8px;border:1px solid var(--line);border-radius:15px;background:var(--bg);color:var(--fg);font-size:12px;font-weight:bold}
+.stack{display:flex;flex-direction:column;gap:3px}
+.slot{display:flex;align-items:center;gap:8px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+.slot.me{border:2px solid var(--accent);background:var(--accent-soft)}
+.slot .pos{flex:none;width:22px;text-align:right;font-size:12px;font-weight:bold;color:var(--muted)}
+.slot .info{flex:1;min-width:0}.slot .t{font-weight:bold;font-size:14px}.slot .s{font-size:12px;color:var(--accent)}
+.slot .mv{flex:none;width:36px;height:36px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:18px;font-weight:bold;color:var(--fg)}
+.slot .mv:disabled{opacity:.3}
+.pallet{display:flex;justify-content:space-between;height:22px;margin-top:2px;padding:0 6px;border-top:6px solid #A8793F;background:linear-gradient(#C49A5E,#A8793F)}
+.pallet i{width:18%;background:#7A5528}
 .tag{display:inline-block;margin:3px 5px 0 0;padding:0 8px;border-radius:10px;font-size:12px;font-weight:bold;background:rgba(127,127,127,.25)}
 .seg2{display:flex;gap:6px;margin-bottom:10px}
 #pv{background:rgba(0,0,0,.85);align-items:center}
@@ -368,7 +379,7 @@ function seedState(){
     if (r[4] > 0 || !(r[5] > 0) || r[7] > 0) lines.push({id:uid(), mat:r[0], ep:r[1], coul:r[2], fmt:r[3], qty:r[4], seuil:null, note:r[6]||"", pend:0, plan:r[7]||0, fam:r[9]||"", chute:false, sup:"", loc:[]});
     if (r[5] > 0) lines.push({id:uid(), mat:r[0], ep:r[1], coul:r[2], fmt:r[8] || (r[4] > 0 ? "" : r[3]), qty:r[5], seuil:null, note:(r[4] > 0 ? "chute (taille a preciser)" : r[6]) || "", pend:0, plan:0, fam:r[9]||"", chute:true, sup:"", loc:[]});
   });
-  return {ver:3, seed:"05/11/2026", hint:true, settings:{to:"", cc:"", sig:"Publimax"}, log:[], orders:[], lines:lines, sups:[], zones:["Zone 6", "Zone 8", "Numérique"], matDef:{}, deliv:[]};
+  return {ver:3, seed:"05/11/2026", hint:true, settings:{to:"", cc:"", sig:"Publimax"}, log:[], orders:[], lines:lines, sups:[], zones:["Zone 6", "Zone 8", "Numérique"], matDef:{}, deliv:[], pals:[]};
 }
 function migrate(o){
   var add = [];
@@ -377,7 +388,7 @@ function migrate(o){
     if (l.chu > 0 && !l.chute){ add.push({id:uid(), mat:l.mat, ep:l.ep, coul:l.coul, fmt:"", qty:l.chu, seuil:null, note:"chute (taille a preciser)", pend:0, plan:0, fam:l.fam, chute:true, sup:l.sup || "", loc:[]}); }
     l.chu = 0; if (l.sup == null) l.sup = ""; if (!l.loc) l.loc = [];
   });
-  if (!o.sups) o.sups = []; if (!o.zones) o.zones = ["Zone 6", "Zone 8", "Numérique"]; if (!o.matDef) o.matDef = {}; if (!o.deliv) o.deliv = [];
+  if (!o.sups) o.sups = []; if (!o.zones) o.zones = ["Zone 6", "Zone 8", "Numérique"]; if (!o.matDef) o.matDef = {}; if (!o.deliv) o.deliv = []; if (!o.pals) o.pals = [];
   if (!o.log) o.log = []; if (!o.orders) o.orders = []; if (!o.settings) o.settings = {to:"", cc:"", sig:"Publimax"};
   if (!o.fixPetg3){ o.lines.forEach(function(l){ if (l.mat === "PETG" && String(l.ep) === "4" && /1re ligne de la feuille/.test(l.note || "")){ l.ep = "3"; l.note = "PETG3 TRAINC (corrige le 11/12/2026, etait note PETG4)"; } }); o.fixPetg3 = 1; }
   o.lines = o.lines.concat(add); o.ver = 3; return o;
@@ -436,7 +447,7 @@ var storeOk = true;
 function save(){
   try { localStorage.setItem(KEY, JSON.stringify(S)); storeOk = true; } catch (e) { storeOk = false; }
 }
-function label(l){ return ((l.chute ? "CHUTE " : "") + l.mat + " " + (l.ep ? l.ep + " mm " : "") + l.coul + " " + (l.fmt || "")).replace(/\s+/g, " ").trim(); }
+function label(l){ return ((l.chute ? "CHUTE " : "") + l.mat + " " + (l.ep ? l.ep + " mm " : "") + l.coul + " " + (l.fmt || "") + (l.dec ? " (-" + l.dec + ")" : "")).replace(/\s+/g, " ").trim(); }
 function title(l){ return (l.ep ? l.ep + " mm · " : "") + l.coul; }
 function fmtShow(f){ return String(f || "").replace(/x/i, " x "); }
 function under(l){ return !l.chute && l.seuil != null && l.qty <= l.seuil; }
@@ -475,7 +486,7 @@ function setQty(id, nq, kind){
   nq = Math.max(0, nq); if (nq === l.qty) return;
   snapshot();
   var d = nq - l.qty;
-  l.qty = nq;
+  l.qty = nq; palSync(l);
   if (kind === "entree") l.pend = Math.max(0, (l.pend || 0) - d);
   addLog(id, kind, d, nq);
   save(); renderBadge(); if (view === "stock") renderStock();
@@ -512,8 +523,8 @@ function cardHtml(l){
   if (l.pend > 0) b += '<span class="badge warn">En commande : ' + l.pend + '</span>';
   if (l.chute) b += '<span class="badge chu">Chute</span>';
   var tg = (l.loc || []).map(function(o){ return '<span class="tag">' + esc(locTxt(o)) + '</span>'; }).join("");
-  return '<article class="card' + (under(l) ? " low" : "") + (l.chute ? " chute" : "") + '" style="--tc:' + colorOf(l) + '">' + plHtml(l) + '<div class="info" data-edit="' + l.id + '"><div class="t">' + esc(title(l)) + '</div><div class="s">' +
-    (l.fmt ? esc(fmtShow(l.fmt)) : (l.chute ? "taille à préciser" : "")) + (l.seuil != null ? ' · seuil ' + l.seuil : '') + (l.sup ? ' · ' + esc(supName(l.sup)) : '') + (l.note ? ' · ' + esc(l.note) : '') + '</div>' + (tg || b ? '<div>' + tg + b + '</div>' : '') + '</div>' +
+  return '<article class="card' + (under(l) ? " low" : "") + (l.chute ? " chute" : "") + '" style="--tc:' + colorOf(l) + '">' + plHtml(l) + '<div class="info"><div data-edit="' + l.id + '"><div class="t">' + esc(title(l)) + '</div><div class="s">' +
+    (l.fmt ? esc(fmtShow(l.fmt)) + (l.dec ? ' (découpe ' + esc(fmtShow(l.dec)) + ')' : '') : (l.chute ? "taille à préciser" : "")) + (l.seuil != null ? ' · seuil ' + l.seuil : '') + (l.sup ? ' · ' + esc(supName(l.sup)) : '') + (l.note ? ' · ' + esc(l.note) : '') + '</div>' + (tg || b ? '<div>' + tg + b + '</div>' : '') + '</div>' + icsHtml(l) + '</div>' +
     '<div class="qty"><button type="button" data-d="-1" data-id="' + l.id + '" aria-label="Retirer une plaque">−</button>' +
     '<input class="qi" inputmode="numeric" data-id="' + l.id + '" value="' + l.qty + '" aria-label="Quantité">' +
     '<button type="button" data-d="1" data-id="' + l.id + '" aria-label="Ajouter une plaque">+</button></div></article>';
@@ -522,7 +533,7 @@ function renderStock(){
   var mats = [], q = F.q.toLowerCase(), byZone = F.by === "zone";
   S.lines.slice().sort(sortLines).forEach(function(l){ if (mats.indexOf(l.mat) < 0) mats.push(l.mat); });
   var ls = S.lines.filter(function(l){
-    return (byZone || !F.mat || l.mat === F.mat) && (!F.chu || l.chute) && (!F.low || under(l) || l.pend > 0 || (l.plan || 0) > 0) && (!q || lineText(l).indexOf(q) >= 0);
+    return (byZone || !F.mat || l.mat === F.mat) && (F.chu ? l.chute : (!l.chute || F.q || !hasParent(l))) && (!F.low || under(l) || l.pend > 0 || (l.plan || 0) > 0) && (!q || lineText(l).indexOf(q) >= 0);
   }).sort(sortLines);
   var h = "";
   if (S.hint) h += '<div class="hint"><span>Départ : inventaire du ' + esc(S.seed) + ', lu sur tes photos, avec la colonne « à commander S46 » reprise. Vérifie les lignes. Les seuils sont vides : touche une ligne pour en fixer un, ou règle-les d\'un coup dans Réglages.</span><button type="button" data-act="hint">OK</button></div>';
@@ -662,6 +673,7 @@ function renderSet(){
   h += '<div class="set"><h3>Historique par semaine</h3><p>Tous les mouvements et commandes, empilés par semaine.</p><button class="btn" type="button" data-a="gowk">Voir les semaines</button></div>';
   h += '<div class="set"><h3>Installer sur le téléphone</h3><p>Une barre « Installer » apparaît en haut de l\'écran quand c\'est possible. Sinon, dans Chrome : menu ⋮ > Installer l\'application (ou Ajouter à l\'écran d\'accueil).</p></div>';
   h += '<div class="set"><h3>Sauvegarde</h3><p>Les chiffres sont gardés dans ce navigateur, sur cet appareil. L\'export contient le stock, les fournisseurs et les livraisons, <b>pas les photos</b> (elles restent dans ce téléphone).</p><div class="btns"><button class="btn" type="button" data-act="export">Exporter</button><label class="btn" style="text-align:center">Importer<input id="simp" type="file" accept="application/json,.json" hidden></label></div></div>';
+  h += '<div class="set"><h3>Palettes</h3><p>Piles de plaques dans l\'ordre physique (du bas vers le haut). Une icône palette apparaît sur les plaques concernées.</p>' + S.pals.map(function(p){ return '<div class="inline" style="margin-bottom:6px;align-items:center"><span style="flex:1">' + esc(p.name) + ' · ' + p.items.length + '</span><button class="btn" type="button" data-a="palset" data-id="' + p.id + '" style="flex:none">Voir</button><button class="btn danger" type="button" data-a="paldel" data-id="' + p.id + '" style="flex:none">Suppr.</button></div>'; }).join("") + '<div class="inline"><input id="palnm" placeholder="Nouvelle palette"><button class="btn" type="button" data-a="palnew" style="flex:none">Créer</button></div></div>';
   var li = S.lastImp;
   h += '<div class="set"><h3>Importer l\'inventaire Excel</h3><p>Fichier de comptage (.xlsx). Seul l\'onglet le plus récent est lu, et ses quantités <b>remplacent</b> celles de l\'appli. Tu vois tout avant d\'appliquer.' + (li ? '<br>Dernier import : onglet « ' + esc(li.sheet) + ' », le ' + dfull(li.t) + ' à ' + hm(li.t) + '.' : '') + '</p><label class="btn main" style="display:block;text-align:center">Choisir le fichier Excel<input id="sxls" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label></div>';
   h += '<div class="set"><h3>Repartir de l\'inventaire du ' + esc(S.seed) + '</h3><p>Efface les quantités, les mouvements, les commandes, les livraisons et les photos, et recharge la liste de départ. Les fournisseurs sont effacés aussi.</p><button class="btn danger" type="button" data-act="reset" id="sreset">Tout remettre à zéro</button></div>';
@@ -712,12 +724,12 @@ $("#f").addEventListener("submit", function(e){
   if (l){
     var old = l.qty;
     l.mat = mat; l.ep = $("#fep").value.trim().replace(".", ","); l.coul = coul; l.fmt = fmt; l.seuil = seuil; l.note = $("#fnote").value.trim(); l.qty = qty; l.fam = $("#ffam").value; l.sup = sup; l.loc = locs;
-    if (qty !== old) addLog(l.id, "comptage", qty - old, qty);
+    if (qty !== old){ addLog(l.id, "comptage", qty - old, qty); palSync(l); }
   } else {
     l = {id:uid(), mat:mat, ep:$("#fep").value.trim().replace(".", ","), coul:coul, fmt:fmt, qty:qty, seuil:seuil, note:$("#fnote").value.trim(), pend:0, plan:0, fam:$("#ffam").value, chute:isCh, sup:sup, loc:locs};
     S.lines.push(l);
     var srcL = isCh ? byId($("#fsrc").value) : null;
-    if (srcL && $("#fretire").checked && srcL.qty > 0){ srcL.qty -= 1; addLog(srcL.id, "sortie", -1, srcL.qty); }
+    if (srcL && $("#fretire").checked && srcL.qty > 0){ srcL.qty -= 1; palSync(srcL); addLog(srcL.id, "sortie", -1, srcL.qty); }
     if (qty) addLog(l.id, "entree", qty, qty);
   }
   if ($("#fall").checked){
@@ -730,7 +742,7 @@ $("#fclose").addEventListener("click", closeSheet);
 $("#sheet").addEventListener("click", function(e){ if (e.target === $("#sheet")) closeSheet(); });
 $("#fdel").addEventListener("click", function(){
   if ($("#fdel").textContent === "Supprimer"){ $("#fdel").textContent = "Confirmer la suppression"; return; }
-  snapshot(); S.lines = S.lines.filter(function(x){ return x.id !== editId; }); save(); closeSheet(); render(); toast("Ligne supprimée", true);
+  snapshot(); S.lines = S.lines.filter(function(x){ return x.id !== editId; }); S.pals.forEach(function(p){ p.items = p.items.filter(function(x){ return x !== editId; }); }); save(); closeSheet(); render(); toast("Ligne supprimée", true);
 });
 $("#fab").addEventListener("click", function(){ openSheet(null, "plaque"); });
 $("#fabc").addEventListener("click", function(){ openSheet(null, "chute"); });
@@ -739,7 +751,8 @@ $("#fabc").addEventListener("click", function(){ openSheet(null, "chute"); });
 $("#nav").addEventListener("click", function(e){ var b = e.target.closest("button[data-v]"); if (!b) return; view = b.dataset.v; render(); window.scrollTo(0, 0); });
 $("#main").addEventListener("click", function(e){
   var t = e.target, b;
-  if ((b = t.closest("[data-d]"))){ var l = byId(b.dataset.id); setQty(b.dataset.id, l.qty + parseInt(b.dataset.d, 10), parseInt(b.dataset.d, 10) > 0 ? "entree" : "sortie"); return; }
+  if ((b = t.closest("[data-d]"))){ var l = byId(b.dataset.id), pp = palOf(b.dataset.id);
+    if (pp && parseInt(b.dataset.d, 10) < 0 && l.qty > 0){ openPal(pp.id, l.id, true); return; } setQty(b.dataset.id, l.qty + parseInt(b.dataset.d, 10), parseInt(b.dataset.d, 10) > 0 ? "entree" : "sortie"); return; }
   if ((b = t.closest("[data-edit]"))){ openSheet(b.dataset.edit); return; }
   if ((b = t.closest("[data-m]"))){ F.mat = b.dataset.m; renderStock(); return; }
   if ((b = t.closest("[data-low]"))){ F.low = !F.low; renderStock(); return; }
@@ -1297,7 +1310,20 @@ function xlsRead(buf){
         });
         rows[isNaN(ri) ? rows.length : ri] = row;
       });
-      return {name:s.getAttribute("name"), rows:rows};
+      var com = {}, rp = path.replace(/worksheets\/([^\/]+)$/, "worksheets/_rels/$1.rels");
+      if (f[rp]) xlsTags(xlsDoc(f[rp]), "Relationship").forEach(function(r){
+        if (!/\/comments$/.test(r.getAttribute("Type") || "")) return;
+        var tg = r.getAttribute("Target"), cp = /^\//.test(tg) ? tg.slice(1) : "xl/" + tg.replace(/^\.\.\//, "");
+        if (!f[cp]) return;
+        var cd = xlsDoc(f[cp]), au = xlsTags(cd, "author").map(function(a){ return a.textContent; });
+        xlsTags(cd, "comment").forEach(function(c){
+          var tx = xlsText(xlsTags(c, "text")[0] || c), a0 = au[+c.getAttribute("authorId")];
+          if (a0 && tx.indexOf(a0 + ":") === 0) tx = tx.slice(a0.length + 1);
+          var ref = c.getAttribute("ref"), rr = parseInt(ref.replace(/^[A-Z]+/, ""), 10) - 1;
+          com[rr + "|" + xlsCol(ref)] = tx.replace(/\r/g, "").trim();
+        });
+      });
+      return {name:s.getAttribute("name"), rows:rows, com:com};
     });
   });
 }
@@ -1348,7 +1374,8 @@ function imCode(name, ctxEp){
 function imFmt(f){ var m = /(\d+)\s*[xX*]\s*(\d+)/.exec(String(f || "")); if (!m) return ""; var a = +m[1], b = +m[2]; return Math.max(a, b) + "x" + Math.min(a, b); }
 function imEp(e){ return String(e == null ? "" : e).replace(/\./g, ",").replace(/\s+/g, ""); }
 function imK(mat, ep, coul){ return plain(mat).trim() + "|" + imEp(ep) + "|" + plain(coul).replace(/\s+/g, " ").trim(); }
-function imParse(rows){
+function imParse(rows, com){
+  com = com || {};
   var h = -1, cM = -1, cD = -1, cQ = -1;
   for (var i = 0; i < Math.min(rows.length, 30) && h < 0; i++){
     var r = rows[i] || [];
@@ -1356,20 +1383,30 @@ function imParse(rows){
     if (h >= 0) r.forEach(function(x, j2){ var v2 = plain(x); if (/DIMENSION/.test(v2)) cD = j2; if (/STOCK/.test(v2)) cQ = j2; });
   }
   if (h < 0 || cQ < 0) return null;
-  var items = [], ctx = "";
+  var items = [], ctx = "", pal = null;
   for (var k = h + 1; k < rows.length; k++){
     var row = rows[k] || [], nm = row[cM] == null ? "" : String(row[cM]).replace(/\s+/g, " ").trim();
-    if (!nm || nm === "-") continue;
+    if (!nm || nm === "-"){ pal = null; continue; }
     var q = imQty(row[cQ]);
-    if (!q){ var cm = /PMMA\s*(\d+)/.exec(plain(nm)); if (cm) ctx = cm[1]; continue; }
+    if (!q){ var cm = /PMMA\s*(\d+)/.exec(plain(nm)); if (cm) ctx = cm[1]; pal = /PALETTE/.test(plain(nm)) ? String(row[cM]).split("\n")[0].trim() : null; continue; }
     var c = imCode(nm, ctx), fmt = cD >= 0 ? imFmt(row[cD]) : "";
-    items.push({row:k + 1, raw:nm, rawq:String(row[cQ]).replace(/\s+/g, " "), fmt:fmt, mat:c.mat, ep:c.ep, coul:c.coul, q:q});
+    items.push({row:k + 1, raw:nm, rawq:String(row[cQ]).replace(/\s+/g, " "), fmt:fmt, mat:c.mat, ep:c.ep, coul:c.coul, q:q, pal:pal, info:com[k + "|" + cM] || "", chus:imChutes(com[k + "|" + cQ])});
   }
   return items;
 }
+/* commentaire "Detail chutes" : une taille par ligne, "AxB (-) CxD" = decoupe CxD retiree */
+function imChutes(t){
+  if (!t) return null; var out = [];
+  String(t).split("\n").forEach(function(ln){
+    var m = /(\d+)\s*[xX*]\s*(\d+)(?:\s*\(-\)\s*(\d+)\s*[xX*]\s*(\d+))?/.exec(ln); if (!m) return;
+    var f = m[1] + "x" + m[2], d = m[3] ? m[3] + "x" + m[4] : "", e = out.filter(function(o){ return o.fmt === f && o.dec === d; })[0];
+    if (e) e.n++; else out.push({fmt:f, dec:d, n:1});
+  });
+  return out.length ? out : null;
+}
 /* rapprochement avec les lignes de l'appli (chutes de l'appli jamais touchees) */
 function imMatch(items){
-  var app = S.lines.filter(function(l){ return !l.chute; }), used = {}, res = {chg:[], same:0, chk:[], unk:[], abs:[]};
+  var app = S.lines.filter(function(l){ return !l.chute; }), used = {}, res = {chg:[], same:0, chk:[], unk:[], abs:[], all:[]};
   var g = {}, order = [], rest = [];
   items.forEach(function(it){ var k = imK(it.mat, it.ep, it.coul) + "|" + it.fmt; if (!g[k]){ g[k] = {k:k, its:[]}; order.push(k); } g[k].its.push(it); });
   function free(f){ return app.filter(function(l){ return !used[l.id] && f(l); }); }
@@ -1395,6 +1432,7 @@ function imMatch(items){
     res.unk.push({its:gr.its, s:s, on:s.ok && s.n > 0, n:s.n});
   });
   function push(l, its, s, why, fixFmt){
+    res.all.push({l:l, its:its});
     var w = [why, s.why].filter(Boolean).join(" ; ");
     if (!w && s.ok){ if (s.n === l.qty) res.same++; else res.chg.push({l:l, its:its, s:s, on:true, n:s.n}); }
     else res.chk.push({l:l, its:its, s:s, why:w, on:s.ok && s.n != null, n:s.n, fixFmt:fixFmt});
@@ -1403,9 +1441,10 @@ function imMatch(items){
   return res;
 }
 function imLoad(si){
-  var sh = IM.sheets[si], items = imParse(sh.rows);
+  var sh = IM.sheets[si], items = imParse(sh.rows, sh.com);
   IM.si = si; IM.err = items ? "" : "Pas de colonne « Matière » / « Stock » dans cet onglet.";
-  IM.items = items || []; IM.res = items ? imMatch(items) : {chg:[], same:0, chk:[], unk:[], abs:[]};
+  IM.items = items || []; IM.res = items ? imMatch(items) : {chg:[], same:0, chk:[], unk:[], abs:[], all:[]};
+  IM.doChu = true; IM.doPal = true; IM.doInf = true;
 }
 function xlsImport(f){
   toast("Lecture du fichier…", false);
@@ -1423,21 +1462,51 @@ function renderImp(){
   var r = IM.res, h = '<h2>Import inventaire Excel</h2>';
   h += '<div class="field"><label for="imsh">Onglet lu (le plus récent par défaut) · ' + esc(IM.file) + '</label><select id="imsh" data-ch="imsh">' + IM.sheets.map(function(s, i){ return '<option value="' + i + '"' + (i === IM.si ? " selected" : "") + '>' + esc(s.name) + '</option>'; }).join("") + '</select></div>';
   if (IM.err){ h += '<div class="err">' + esc(IM.err) + '</div><div class="btns"><button class="btn" type="button" data-a="close2">Fermer</button></div>'; $("#sh2p").innerHTML = h; return; }
-  h += '<p style="font-size:13px;color:var(--muted);margin:0 0 10px">' + IM.items.length + ' lignes lues. Les quantités du fichier <b>remplacent</b> celles de l\'appli. Les chutes de l\'appli ne sont jamais modifiées.</p>';
+  h += '<p style="font-size:13px;color:var(--muted);margin:0 0 10px">' + IM.items.length + ' lignes lues. Les quantités du fichier <b>remplacent</b> celles de l\'appli. Les chutes de l\'appli ne sont remplacées que là où le fichier en donne le détail (commentaire).</p>';
+  var nCh = IM.items.filter(function(it){ return it.chus; }), nPl = IM.items.filter(function(it){ return it.pal; }), nIn = IM.items.filter(function(it){ return it.info; });
+  if (nCh.length || nPl.length || nIn.length){
+    h += '<div class="set"><h3>Commentaires et palette</h3>';
+    if (nCh.length) h += '<label class="chk"><input type="checkbox" data-ch="imopt" data-k="doChu"' + (IM.doChu ? " checked" : "") + '> Chutes détaillées : ' + nCh.length + ' lignes, ' + nCh.reduce(function(a, it){ return a + it.chus.reduce(function(b, c){ return b + c.n; }, 0); }, 0) + ' chutes (remplacent celles de l\'appli pour ces matières)</label>';
+    if (nPl.length) h += '<label class="chk"><input type="checkbox" data-ch="imopt" data-k="doPal"' + (IM.doPal ? " checked" : "") + '> Palette « ' + esc(nPl[0].pal) + ' » : ' + nPl.length + ' plaques, ordre du fichier (bas → haut)</label>';
+    if (nIn.length) h += '<label class="chk"><input type="checkbox" data-ch="imopt" data-k="doInf"' + (IM.doInf ? " checked" : "") + '> Fiches info : ' + nIn.length + ' (icône i)</label>';
+    h += '</div>';
+  }
   h += '<div class="set"><h3>À vérifier (' + r.chk.length + ')</h3>' + (r.chk.length ? '<p>Cochée = appliquée. Corrige la quantité si besoin.</p>' + r.chk.map(function(x, i){ return imRow(x, "chk", i, esc(label(x.l)), '<b style="color:var(--warn)">' + esc(x.why) + '</b><br>appli ' + x.l.qty + (x.s.chute ? ' · chute signalée' : '') + '<br>' + imSrc(x.its)); }).join("") : '<p>Rien.</p>') + '</div>';
   h += '<div class="set"><h3>Inconnues de l\'appli (' + r.unk.length + ')</h3>' + (r.unk.length ? '<p>Cochée = la ligne est créée dans l\'appli.</p>' + r.unk.map(function(x, i){ var it = x.its[0]; return imRow(x, "unk", i, esc((it.mat + " " + (it.ep ? it.ep + " mm " : "") + it.coul + " " + fmtShow(it.fmt)).replace(/\s+/g, " ")), (x.s.chute ? 'chute signalée · ' : '') + (x.s.why ? esc(x.s.why) + '<br>' : '') + imSrc(x.its)); }).join("") : '<p>Aucune.</p>') + '</div>';
   h += '<div class="set"><h3>À mettre à jour (' + r.chg.length + ')</h3>' + (r.chg.length ? r.chg.map(function(x, i){ return imRow(x, "chg", i, esc(label(x.l)), 'appli ' + x.l.qty + ' → fichier ' + x.s.n + (x.s.chute ? ' · chute signalée' : '') + '<br>' + imSrc(x.its)); }).join("") : '<p>Aucune.</p>') + (r.same ? '<p style="margin:6px 0 0">' + r.same + ' ligne' + (r.same > 1 ? "s" : "") + ' déjà à jour.</p>' : '') + '</div>';
   h += '<div class="set"><h3>Dans l\'appli, absentes du fichier (' + r.abs.length + ')</h3><p>Pas touchées. Vérifie qu\'il n\'y a pas d\'erreur de nom.</p>' + r.abs.map(function(l){ return '<div class="s" style="font-size:13px;padding:3px 0">' + esc(label(l)) + ' · ' + l.qty + '</div>'; }).join("") + '</div>';
   var n = imTot();
-  h += '<div class="btns"><button class="btn" type="button" data-a="close2">Annuler</button><button class="btn main" type="button" data-a="imok"' + (n ? "" : " disabled") + '>Appliquer (' + n + ' ligne' + (n > 1 ? "s" : "") + ')</button></div>';
+  h += '<div class="btns"><button class="btn" type="button" data-a="close2">Annuler</button><button class="btn main" type="button" data-a="imok"' + (n || IM.items.some(function(it){ return it.chus || it.pal || it.info; }) ? "" : " disabled") + '>Appliquer (' + n + ' ligne' + (n > 1 ? "s" : "") + ')</button></div>';
   $("#sh2p").innerHTML = h;
 }
+CH.imopt = function(t){ IM[t.dataset.k] = t.checked; };
 CH.imsh = function(t){ imLoad(parseInt(t.value, 10)); renderImp(); };
 CH.imon = function(t){ IM.res[t.dataset.g][+t.dataset.i].on = t.checked; renderImp(); };
 CH.imq = function(t, e){ var x = IM.res[t.dataset.g][+t.dataset.i], v = t.value.trim(); x.n = v === "" ? null : Math.max(0, num(v, 0)); if (e.type === "change"){ if (x.n != null) x.on = true; renderImp(); } };
+function imExtras(lof, tag){
+  var its = IM.items;
+  if (IM.doInf) its.forEach(function(it){ var l = byId(lof[it.row]); if (l && it.info) l.info = it.info; });
+  if (IM.doChu) its.forEach(function(it){
+    if (!it.chus) return;
+    var p = byId(lof[it.row]), base = p || {mat:it.mat, ep:it.ep, coul:it.coul, sup:"", loc:[], fam:""}, k = ck(base);
+    S.lines = S.lines.filter(function(x){ return !(x.chute && ck(x) === k); });
+    it.chus.forEach(function(c){ S.lines.push({id:uid(), mat:base.mat, ep:base.ep, coul:base.coul, fmt:c.fmt, dec:c.dec, qty:c.n, seuil:null, note:"", pend:0, plan:0, fam:base.fam || "", chute:true, sup:base.sup || "", loc:JSON.parse(JSON.stringify(base.loc || []))}); });
+  });
+  if (IM.doPal){
+    var names = []; its.forEach(function(it){ if (it.pal && names.indexOf(it.pal) < 0) names.push(it.pal); });
+    names.forEach(function(nm){
+      var ids = its.filter(function(it){ return it.pal === nm && lof[it.row]; }).map(function(it){ return lof[it.row]; });
+      var pa = S.pals.filter(function(x){ return plain(x.name) === plain(nm); })[0];
+      if (!pa){ pa = {id:uid(), name:nm, items:[]}; S.pals.push(pa); }
+      pa.items = ids;
+      ids.filter(function(id, i){ return ids.indexOf(id) === i; }).forEach(function(id){ var l = byId(id); if (l) palSync(l); });
+    });
+  }
+}
 A.imok = function(){
-  var r = IM.res, now = Date.now(), tag = " (import " + IM.sheets[IM.si].name + ")", n = 0;
+  var r = IM.res, now = Date.now(), tag = " (import " + IM.sheets[IM.si].name + ")", n = 0, lof = {};
   snapshot();
+  r.all.forEach(function(x){ x.its.forEach(function(it){ lof[it.row] = x.l.id; }); });
   function upd(x){
     if (!x.on || x.n == null) return; var l = byId(x.l.id); if (!l) return;
     if (x.fixFmt) l.fmt = x.its[0].fmt;
@@ -1448,12 +1517,120 @@ A.imok = function(){
   r.unk.forEach(function(x){
     if (!x.on || x.n == null) return; var it = x.its[0], md = S.matDef[it.mat] || {};
     var l = {id:uid(), mat:it.mat, ep:it.ep, coul:it.coul, fmt:it.fmt, qty:x.n, seuil:null, note:it.raw + tag, pend:0, plan:0, fam:"", chute:false, sup:md.sup || "", loc:JSON.parse(JSON.stringify(md.loc || []))};
-    S.lines.push(l); n++;
+    S.lines.push(l); n++; x.its.forEach(function(it2){ lof[it2.row] = l.id; });
     S.log.unshift({t:now, id:l.id, lbl:label(l), k:"comptage", d:x.n, q:x.n, imp:1});
   });
+  imExtras(lof, tag);
   S.lastImp = {t:now, sheet:IM.sheets[IM.si].name, file:IM.file};
   save(); IM = null; closeSh2(); renderBadge(); toast("Import appliqué : " + n + " ligne" + (n > 1 ? "s" : ""), true);
 };
+
+/* ---------- palettes (pile physique, du bas vers le haut), chutes detaillees, fiche info ---------- */
+var PV = null;
+function ck(l){ return imK(l.mat, l.ep, l.coul); }
+function chutesOf(l){ var k = ck(l); return S.lines.filter(function(x){ return x.chute && ck(x) === k; }); }
+function hasParent(c){ var k = ck(c); return S.lines.some(function(x){ return !x.chute && ck(x) === k; }); }
+function palOf(id){ return (S.pals || []).filter(function(p){ return p.items.indexOf(id) >= 0; })[0]; }
+/* garde la pile alignee sur la quantite : ajout en haut, retrait de la plus haute */
+function palSync(l){
+  var p = palOf(l.id); if (!p) return;
+  var c = p.items.filter(function(x){ return x === l.id; }).length;
+  while (c < l.qty){ p.items.push(l.id); c++; }
+  while (c > l.qty){ var i = p.items.lastIndexOf(l.id); if (i < 0) break; p.items.splice(i, 1); c--; }
+}
+var IC = {
+  pal:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16M4 9h16M4 13h16"/><path d="M3 17h18v3H3z"/></svg>',
+  chu:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v9l-7 7H4z"/><path d="M13 20v-7h7"/></svg>',
+  inf:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>'
+};
+function icsHtml(l){
+  if (l.chute) return "";
+  var h = "", p = palOf(l.id), ch = chutesOf(l), nc = ch.reduce(function(a, x){ return a + x.qty; }, 0);
+  if (p) h += '<button class="ic" type="button" data-a="palopen" data-id="' + l.id + '" aria-label="Voir la palette">' + IC.pal + '<span>pos. ' + p.items.map(function(x, i){ return x === l.id ? i + 1 : 0; }).filter(Boolean).join(", ") + '</span></button>';
+  if (ch.length) h += '<button class="ic" type="button" data-a="chuopen" data-id="' + l.id + '" aria-label="Voir les chutes">' + IC.chu + '<span>' + nc + ' chute' + (nc > 1 ? "s" : "") + '</span></button>';
+  if (l.info || l.note) h += '<button class="ic" type="button" data-a="infopen" data-id="' + l.id + '" aria-label="Infos">' + IC.inf + '</button>';
+  return h ? '<div class="ics">' + h + '</div>' : "";
+}
+/* --- palette --- */
+function openPal(pid, lid, take){ PV = {pid:pid, lid:lid || "", take:!!take}; DV = null; renderPal(); showSh2(); }
+function renderPal(){
+  var p = (S.pals || []).filter(function(x){ return x.id === PV.pid; })[0]; if (!p){ closeSh2(); return; }
+  var top = -1; if (PV.take) top = p.items.lastIndexOf(PV.lid);
+  var h = '<h2>' + IC.pal + ' ' + esc(p.name) + '</h2><p style="font-size:13px;color:var(--muted);margin:0 0 10px">' + p.items.length + ' plaque' + (p.items.length > 1 ? "s" : "") + '. Ordre physique : le haut de la liste est le dessus de la pile, la palette est en bas.' + (PV.take ? '<br><b style="color:var(--fg)">Touche « Prendre » sur la plaque que tu retires.</b>' : '') + '</p><div class="stack">';
+  for (var i = p.items.length - 1; i >= 0; i--){
+    var l = byId(p.items[i]), me = l && l.id === PV.lid;
+    h += '<div class="slot' + (me ? " me" : "") + '"><span class="pos">' + (i + 1) + '</span>' + (l ? plHtml(l) : '') + '<div class="info"><div class="t">' + (l ? esc(title(l)) : 'ligne supprimée') + '</div>' + (i === top ? '<div class="s">la plus haute</div>' : '') + '</div>' +
+      (PV.take && me ? '<button class="btn' + (i === top ? " main" : "") + '" type="button" data-a="paltake" data-i="' + i + '" style="flex:none;padding:8px 12px">Prendre</button>' : '') +
+      (PV.take ? '' : '<button class="mv" type="button" data-a="palmv" data-i="' + i + '" data-v="1" aria-label="Monter"' + (i === p.items.length - 1 ? " disabled" : "") + '>↑</button><button class="mv" type="button" data-a="palmv" data-i="' + i + '" data-v="-1" aria-label="Descendre"' + (i === 0 ? " disabled" : "") + '>↓</button>') + '</div>';
+  }
+  h += '<div class="pallet"><i></i><i></i><i></i></div></div>';
+  if (PV.take) h += '<div class="btns" style="margin-top:10px"><button class="btn" type="button" data-a="palmode">Réorganiser la pile</button></div>';
+  var opts = S.lines.filter(function(l){ return !l.chute; }).sort(sortLines).map(function(l){ return '<option value="' + l.id + '"' + (l.id === PV.lid ? " selected" : "") + '>' + esc(label(l)) + '</option>'; }).join("");
+  h += '<div class="set" style="margin-top:12px"><h3>Poser une plaque sur le dessus</h3><p>Ajoute 1 au stock de la ligne choisie.</p><div class="field"><select id="paladd">' + opts + '</select></div><button class="btn" type="button" data-a="paladd">Poser sur le dessus</button></div>';
+  h += '<div class="btns"><button class="btn main" type="button" data-a="close2">Fermer</button></div>';
+  $("#sh2p").innerHTML = h;
+}
+function curPal(){ return S.pals.filter(function(x){ return x.id === PV.pid; })[0]; }
+A.palmode = function(){ PV.take = false; renderPal(); };
+A.palopen = function(b){ var p = palOf(b.dataset.id); if (p) openPal(p.id, b.dataset.id, false); };
+A.palmv = function(b){ var p = curPal(), i = +b.dataset.i, j = i + (+b.dataset.v); if (!p || j < 0 || j >= p.items.length) return; var t = p.items[i]; p.items[i] = p.items[j]; p.items[j] = t; save(); renderPal(); };
+A.paltake = function(b){
+  var p = curPal(), i = +b.dataset.i, l = byId(p.items[i]); if (!l) return;
+  snapshot(); p.items.splice(i, 1); l.qty = Math.max(0, l.qty - 1); addLog(l.id, "sortie", -1, l.qty);
+  save(); PV = null; closeSh2(); renderBadge(); toast("−1 · " + title(l) + " (position " + (i + 1) + ") : " + l.qty, true);
+};
+A.paladd = function(){
+  var p = curPal(), l = byId($("#paladd").value); if (!p || !l) return;
+  snapshot(); p.items.push(l.id); l.qty += 1; addLog(l.id, "entree", 1, l.qty);
+  save(); PV.lid = l.id; renderPal(); renderBadge(); toast("+1 · " + title(l) + " posée sur le dessus", true);
+};
+/* --- chutes detaillees --- */
+var CV = null;
+function openChu(id){ CV = {id:id}; DV = null; PV = null; renderChu(); showSh2(); }
+function renderChu(){
+  var l = byId(CV.id); if (!l){ closeSh2(); return; }
+  var cs = chutesOf(l);
+  var h = '<h2>' + IC.chu + ' Chutes · ' + esc(l.mat + " " + title(l)) + '</h2><p style="font-size:13px;color:var(--muted);margin:0 0 10px">Taille en mm. « Découpe » = la partie retirée de la chute (laisser vide si aucune).</p>';
+  if (!cs.length) h += '<div class="empty">Aucune chute.</div>';
+  cs.forEach(function(c){
+    h += '<div class="row" style="flex-wrap:wrap"><div class="info" style="flex:1 1 100%;display:flex;gap:8px"><input data-ch="chf" data-id="' + c.id + '" value="' + esc(c.fmt) + '" placeholder="taille" aria-label="Taille" style="flex:1;min-width:0;padding:9px;border:1px solid var(--line);border-radius:6px;background:var(--bg)"><input data-ch="chd" data-id="' + c.id + '" value="' + esc(c.dec || "") + '" placeholder="découpe" aria-label="Découpe" style="flex:1;min-width:0;padding:9px;border:1px solid var(--line);border-radius:6px;background:var(--bg)"></div>' +
+      '<div class="qty" style="margin-left:auto"><button type="button" data-a="chm" data-id="' + c.id + '" data-v="-1" aria-label="Moins">−</button><input class="qi" inputmode="numeric" data-ch="chq" data-id="' + c.id + '" value="' + c.qty + '" aria-label="Quantité"><button type="button" data-a="chm" data-id="' + c.id + '" data-v="1" aria-label="Plus">+</button></div><button class="btn danger" type="button" data-a="chdel" data-id="' + c.id + '" style="flex:none;padding:8px 12px">Suppr.</button></div>';
+  });
+  h += '<div class="set" style="margin-top:12px"><h3>Ajouter une chute</h3><div class="inline" style="margin-bottom:8px"><input id="chnf" placeholder="taille ex. 1200x2000"><input id="chnd" placeholder="découpe (option)"></div><label class="chk"><input type="checkbox" id="chnr"> Taillée dans une plaque : retirer 1 plaque du stock</label><div class="btns" style="margin-top:8px"><button class="btn" type="button" data-a="chadd">Ajouter</button></div></div>';
+  h += '<div class="btns"><button class="btn main" type="button" data-a="close2">Fermer</button></div>';
+  $("#sh2p").innerHTML = h;
+}
+function chFmt(v){ return String(v || "").trim().toLowerCase().replace(/\s+/g, "").replace(/[×*]/g, "x"); }
+A.chuopen = function(b){ openChu(b.dataset.id); };
+A.chm = function(b){ var c = byId(b.dataset.id); if (!c) return; var nq = Math.max(0, c.qty + (+b.dataset.v)); if (nq === c.qty) return; snapshot(); addLog(c.id, +b.dataset.v > 0 ? "entree" : "sortie", nq - c.qty, nq); c.qty = nq; save(); renderChu(); };
+CH.chq = function(t){ var c = byId(t.dataset.id); if (!c) return; var nq = Math.max(0, num(t.value, c.qty)); if (nq === c.qty) return; snapshot(); addLog(c.id, "comptage", nq - c.qty, nq); c.qty = nq; save(); renderChu(); };
+CH.chf = function(t){ var c = byId(t.dataset.id); if (c){ c.fmt = chFmt(t.value); save(); } };
+CH.chd = function(t){ var c = byId(t.dataset.id); if (c){ c.dec = chFmt(t.value); save(); } };
+A.chdel = function(b){ snapshot(); S.lines = S.lines.filter(function(x){ return x.id !== b.dataset.id; }); save(); renderChu(); toast("Chute supprimée", true); };
+A.chadd = function(){
+  var l = byId(CV.id), f = chFmt($("#chnf").value); if (!l) return;
+  if (!/^\d+x\d+$/.test(f)){ toast("Taille attendue : 1200x2000", false); return; }
+  snapshot();
+  var c = {id:uid(), mat:l.mat, ep:l.ep, coul:l.coul, fmt:f, dec:chFmt($("#chnd").value), qty:1, seuil:null, note:"", pend:0, plan:0, fam:l.fam || "", chute:true, sup:l.sup || "", loc:JSON.parse(JSON.stringify(l.loc || []))};
+  S.lines.push(c); addLog(c.id, "entree", 1, 1);
+  if ($("#chnr").checked && l.qty > 0){ l.qty -= 1; palSync(l); addLog(l.id, "sortie", -1, l.qty); }
+  save(); renderChu(); renderBadge(); toast("Chute ajoutée", true);
+};
+/* --- fiche info --- */
+function openInf(id){
+  var l = byId(id); if (!l) return; DV = null; PV = null; CV = null;
+  var h = '<h2>' + IC.inf + ' ' + esc(l.mat + " " + title(l)) + '</h2>';
+  if (l.info) h += '<div class="set"><h3>Infos du fichier</h3><div style="white-space:pre-wrap;font-size:14px">' + esc(l.info) + '</div></div>';
+  h += '<div class="set"><h3>Ta note</h3><textarea id="infn" rows="4" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg)">' + esc(l.note || "") + '</textarea></div>';
+  h += '<div class="btns"><button class="btn" type="button" data-a="close2">Fermer</button><button class="btn main" type="button" data-a="infsave" data-id="' + l.id + '">Enregistrer la note</button></div>';
+  $("#sh2p").innerHTML = h; showSh2();
+}
+A.infopen = function(b){ openInf(b.dataset.id); };
+A.infsave = function(b){ var l = byId(b.dataset.id); if (!l) return; snapshot(); l.note = $("#infn").value.trim(); save(); closeSh2(); toast("Note enregistrée", true); };
+/* --- reglages : palettes --- */
+A.palnew = function(){ var v = $("#palnm").value.trim(); if (!v) return; S.pals.push({id:uid(), name:v, items:[]}); save(); renderSet(); };
+A.paldel = function(b){ if (b.textContent.indexOf("Confirmer") < 0){ b.textContent = "Confirmer"; return; } S.pals = S.pals.filter(function(p){ return p.id !== b.dataset.id; }); save(); renderSet(); };
+A.palset = function(b){ openPal(b.dataset.id, "", false); };
 
 /* ---------- calendrier ---------- */
 var CAL = {y:0, m:0, sel:""};
