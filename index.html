@@ -270,7 +270,7 @@ var SEED = [
  ["MPLI", "19", "", "", 0, 1, "MPLI19 : chutes", 0, "", ""],
  ["MPLI", "32", "", "", 0, 1, "MPLI32 : chutes", 0, "", ""],
  ["PETG", "1", "TRANSPARENT (TRAINC)", "2050x1250", 3, 0, "A-PET1 TRAINC", 0, "", ""],
- ["PETG", "4", "TRANSPARENT (TRAINC)", "3050x2050", 7, 0, "PETG4 TRAINC ; 1re ligne de la feuille", 0, "", ""],
+ ["PETG", "3", "TRANSPARENT (TRAINC)", "3050x2050", 7, 0, "PETG3 TRAINC", 0, "", ""],
  ["PETG", "4", "TRANSPARENT (TRAINC)", "3050x2050", 5, 0, "PETG4 TRAINC ; 2e ligne de la feuille : a verifier", 0, "", ""],
  ["PC", "1", "TRANSPARENT (TRAINC)", "2050x1250", 3, 0, "PC1 TRAINC", 0, "", ""],
  ["PC UV", "3", "TRANSPARENT (TRAINC)", "3050x2050", 0, 4, "PCUV3 TRAINC : x4 chutes 2050x925", 0, "2050x925", ""],
@@ -379,6 +379,7 @@ function migrate(o){
   });
   if (!o.sups) o.sups = []; if (!o.zones) o.zones = ["Zone 6", "Zone 8", "Numérique"]; if (!o.matDef) o.matDef = {}; if (!o.deliv) o.deliv = [];
   if (!o.log) o.log = []; if (!o.orders) o.orders = []; if (!o.settings) o.settings = {to:"", cc:"", sig:"Publimax"};
+  if (!o.fixPetg3){ o.lines.forEach(function(l){ if (l.mat === "PETG" && String(l.ep) === "4" && /1re ligne de la feuille/.test(l.note || "")){ l.ep = "3"; l.note = "PETG3 TRAINC (corrige le 11/12/2026, etait note PETG4)"; } }); o.fixPetg3 = 1; }
   o.lines = o.lines.concat(add); o.ver = 3; return o;
 }
 function load(){
@@ -637,7 +638,7 @@ function renderWk(){
         var tot = x.o.items.reduce(function(a, i){ return a + i.qty; }, 0);
         h += '<div class="ev"><div class="d">' + dm(x.t) + ' ' + hm(x.t) + '</div><div class="l"><b>' + (x.o.urgent ? "Commande URGENTE" : "Commande") + '</b><br>' + x.o.items.map(function(i){ return esc(i.lbl) + ' : ' + i.qty; }).join("<br>") + '</div><div class="v cmd">' + tot + '</div></div>';
       } else {
-        var e = x.e, cls = e.k === "sortie" ? "neg" : (e.k === "entree" ? "pos" : ""), nm = e.k === "comptage" ? "comptage" : (e.k === "entree" ? "entrée" : "sortie");
+        var e = x.e, cls = e.k === "sortie" ? "neg" : (e.k === "entree" ? "pos" : ""), nm = e.k === "comptage" ? (e.imp ? "import Excel" : "comptage") : (e.k === "entree" ? "entrée" : "sortie");
         h += '<div class="ev"><div class="d">' + dm(x.t) + ' ' + hm(x.t) + '</div><div class="l">' + esc(e.lbl) + '<br><span style="color:var(--muted);font-size:12px">' + nm + ' · reste ' + e.q + '</span></div><div class="v ' + cls + '">' + (e.d > 0 ? "+" : "") + e.d + '</div></div>';
       }
     });
@@ -661,6 +662,8 @@ function renderSet(){
   h += '<div class="set"><h3>Historique par semaine</h3><p>Tous les mouvements et commandes, empilés par semaine.</p><button class="btn" type="button" data-a="gowk">Voir les semaines</button></div>';
   h += '<div class="set"><h3>Installer sur le téléphone</h3><p>Une barre « Installer » apparaît en haut de l\'écran quand c\'est possible. Sinon, dans Chrome : menu ⋮ > Installer l\'application (ou Ajouter à l\'écran d\'accueil).</p></div>';
   h += '<div class="set"><h3>Sauvegarde</h3><p>Les chiffres sont gardés dans ce navigateur, sur cet appareil. L\'export contient le stock, les fournisseurs et les livraisons, <b>pas les photos</b> (elles restent dans ce téléphone).</p><div class="btns"><button class="btn" type="button" data-act="export">Exporter</button><label class="btn" style="text-align:center">Importer<input id="simp" type="file" accept="application/json,.json" hidden></label></div></div>';
+  var li = S.lastImp;
+  h += '<div class="set"><h3>Importer l\'inventaire Excel</h3><p>Fichier de comptage (.xlsx). Seul l\'onglet le plus récent est lu, et ses quantités <b>remplacent</b> celles de l\'appli. Tu vois tout avant d\'appliquer.' + (li ? '<br>Dernier import : onglet « ' + esc(li.sheet) + ' », le ' + dfull(li.t) + ' à ' + hm(li.t) + '.' : '') + '</p><label class="btn main" style="display:block;text-align:center">Choisir le fichier Excel<input id="sxls" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label></div>';
   h += '<div class="set"><h3>Repartir de l\'inventaire du ' + esc(S.seed) + '</h3><p>Efface les quantités, les mouvements, les commandes, les livraisons et les photos, et recharge la liste de départ. Les fournisseurs sont effacés aussi.</p><button class="btn danger" type="button" data-act="reset" id="sreset">Tout remettre à zéro</button></div>';
   $("#main").innerHTML = h;
 }
@@ -757,6 +760,7 @@ $("#main").addEventListener("change", function(e){
   else if (t.id === "scc"){ S.settings.cc = t.value.trim(); save(); }
   else if (t.id === "ssig"){ S.settings.sig = t.value; save(); }
   else if (t.id === "simp" && t.files && t.files[0]) importFile(t.files[0]);
+  else if (t.id === "sxls" && t.files && t.files[0]){ var xf = t.files[0]; t.value = ""; xlsImport(xf); }
 });
 $("#main").addEventListener("focusin", function(e){ if (e.target.classList && e.target.classList.contains("qi")) e.target.select(); });
 
@@ -1242,6 +1246,215 @@ $("#blk").addEventListener("click", function(){
   if (lget(PINK)){ try { sessionStorage.removeItem(SESK); } catch (e) {} showLock("ask", "boot"); }
   else { toast("Crée d'abord un code pour pouvoir verrouiller", false); showLock("new", "settings"); }
 });
+/* ---------- import inventaire Excel (.xlsx lu dans le navigateur, sans bibliotheque) ---------- */
+var IM = null;
+function xlsU16(d, o){ return d[o] | (d[o + 1] << 8); }
+function xlsU32(d, o){ return (d[o] | (d[o + 1] << 8) | (d[o + 2] << 16) | (d[o + 3] << 24)) >>> 0; }
+function xlsInflate(bytes){
+  if (typeof DecompressionStream === "undefined") return Promise.reject(new Error("nodecomp"));
+  var ds = new DecompressionStream("deflate-raw");
+  return new Response(new Blob([bytes]).stream().pipeThrough(ds)).arrayBuffer().then(function(b){ return new Uint8Array(b); });
+}
+function xlsUnzip(buf){
+  var d = new Uint8Array(buf), e = -1, files = {}, jobs = [];
+  for (var i = d.length - 22; i >= Math.max(0, d.length - 66000); i--){ if (xlsU32(d, i) === 0x06054b50){ e = i; break; } }
+  if (e < 0) return Promise.reject(new Error("zip"));
+  var n = xlsU16(d, e + 10), p = xlsU32(d, e + 16), td = new TextDecoder("utf-8");
+  for (var k = 0; k < n; k++){
+    if (xlsU32(d, p) !== 0x02014b50) break;
+    var meth = xlsU16(d, p + 10), csz = xlsU32(d, p + 20), nl = xlsU16(d, p + 28), xl = xlsU16(d, p + 30), cl = xlsU16(d, p + 32), lo = xlsU32(d, p + 42);
+    var name = td.decode(d.subarray(p + 46, p + 46 + nl));
+    var ds = lo + 30 + xlsU16(d, lo + 26) + xlsU16(d, lo + 28), raw = d.subarray(ds, ds + csz);
+    if (/\.xml$|\.rels$/i.test(name)) (function(nm, m, r){
+      jobs.push((m === 0 ? Promise.resolve(r) : xlsInflate(r)).then(function(u){ files[nm] = td.decode(u); }));
+    })(name, meth, raw);
+    p += 46 + nl + xl + cl;
+  }
+  return Promise.all(jobs).then(function(){ return files; });
+}
+function xlsDoc(s){ return new DOMParser().parseFromString(s, "application/xml"); }
+function xlsTags(el, t){ return Array.prototype.slice.call(el.getElementsByTagNameNS("*", t)); }
+function xlsText(el){ return xlsTags(el, "t").map(function(t){ return t.textContent; }).join(""); }
+function xlsCol(ref){ var m = /^([A-Z]+)/.exec(ref || ""), c = 0; if (!m) return -1; for (var i = 0; i < m[1].length; i++) c = c * 26 + m[1].charCodeAt(i) - 64; return c - 1; }
+function xlsRead(buf){
+  return xlsUnzip(buf).then(function(f){
+    var wb = f["xl/workbook.xml"]; if (!wb) throw new Error("xlsx");
+    var ss = f["xl/sharedStrings.xml"] ? xlsTags(xlsDoc(f["xl/sharedStrings.xml"]), "si").map(xlsText) : [];
+    var rel = {}, rd = f["xl/_rels/workbook.xml.rels"];
+    if (rd) xlsTags(xlsDoc(rd), "Relationship").forEach(function(r){ var t = r.getAttribute("Target").replace(/^\/?xl\//, "").replace(/^\//, ""); rel[r.getAttribute("Id")] = "xl/" + t; });
+    return xlsTags(xlsDoc(wb), "sheet").map(function(s, i){
+      var rid = s.getAttribute("r:id") || s.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+      var path = rel[rid] || ("xl/worksheets/sheet" + (i + 1) + ".xml"), x = f[path], rows = [];
+      if (x) xlsTags(xlsDoc(x), "row").forEach(function(r){
+        var ri = parseInt(r.getAttribute("r"), 10) - 1, row = [];
+        xlsTags(r, "c").forEach(function(c, ci){
+          var col = xlsCol(c.getAttribute("r")); if (col < 0) col = ci;
+          var t = c.getAttribute("t"), v = xlsTags(c, "v")[0], val = null;
+          if (t === "s") val = v ? ss[parseInt(v.textContent, 10)] : null;
+          else if (t === "inlineStr") val = xlsText(c);
+          else if (v){ val = v.textContent; if (t !== "str" && t !== "e" && t !== "b" && val !== "" && !isNaN(+val)) val = +val; }
+          row[col] = val;
+        });
+        rows[isNaN(ri) ? rows.length : ri] = row;
+      });
+      return {name:s.getAttribute("name"), rows:rows};
+    });
+  });
+}
+/* onglet le plus recent : date lue dans le nom (11.12.2026, 04,12,2025...) */
+function xlsSheetDate(n){ var m = /(\d{1,2})\D(\d{1,2})\D(\d{2,4})/.exec(n || ""); if (!m) return 0; var y = +m[3]; if (y < 100) y += 2000; return new Date(y, +m[2] - 1, +m[1]).getTime(); }
+function xlsLatest(sh){ var b = sh.length - 1, bt = -1; sh.forEach(function(s, i){ var t = xlsSheetDate(s.name); if (t >= bt && t > 0){ bt = t; b = i; } }); return b; }
+
+/* quantite ecrite par le collegue : 9 / "9+chutes" / "4+1" / "chute" / "1 pal65 + 8" */
+function imQty(v){
+  if (v == null) return null;
+  if (typeof v === "number") return {n:Math.max(0, Math.round(v)), chute:false, ok:true};
+  var s = plain(v).replace(/\d+\s*[X*]\s*\d+/g, " ").replace(/\s+/g, " ").trim();
+  if (s === "" || s === "-") return null;
+  var chute = /CHUTE/.test(s), nums = s.match(/\d+/g), n = nums ? nums.reduce(function(a, x){ return a + parseInt(x, 10); }, 0) : 0;
+  var rest = s.replace(/\d+/g, " ").replace(/CHUTES?|LOTS?|DIVERSES?|\bET\b|[+\s,.;]/g, "");
+  if (/PAL/.test(s)) return {n:null, chute:chute, ok:false, why:"palette : nombre de plaques inconnu"};
+  if (rest !== "") return {n:nums ? n : null, chute:chute, ok:false, why:"texte non compris"};
+  if (!nums && !chute) return null;
+  return {n:n, chute:chute, ok:true};
+}
+/* code matiere de la feuille -> matiere / epaisseur / couleur de l'appli */
+var IM_PRE = [[/^A-?PET/, "PETG"], [/^PETG/, "PETG"], [/^PCUV/, "PC UV"], [/^PC(?=\d)/, "PC"], [/^PMMA/, "PMMA"], [/^PVCC/, "PVC KOMACEL", 1], [/^PVCM/, "PVCM"], [/^PVC/, "PVC"], [/^ALU(?=\d)/, "ALU"], [/^COMP/, "ALU COMPOSITE"], [/^CSTEEL/, "CSTEEL"], [/^MPLI/, "MPLI"], [/^MDF/, "MDF"], [/^AKY/, "AKY"], [/^RBP/, "RBP"]];
+var IM_COL = {BLC:"BLANC", NOR:"NOIR", ROG:"ROUGE", TRAINC:"TRANSPARENT (TRAINC)", BLCDIF:"BLANC DIFFUSANT", BLCOPQ:"BLANC OPAQUE", NOROPQ:"NOIR OPAQUE", FUME:"FUME", BRUT:"BRUT", BROARG:"ALU BROSSE ARGENT", BRO2OR:"ALU BROSSE OR", MIRARG:"MIRROR SILVER", MIROR:"MIRROR GOLD", EBASIC:"EBASIC"};
+function imCode(name, ctxEp){
+  var s = plain(name).replace(/\([^)]*\)/g, " ").replace(/[®]/g, " ").replace(/\s+/g, " ").trim(), mat = "", choc = false, ep = "", g = "";
+  if (/^ALTUGLAS|^PERSPEX|^MADREPERLA/.test(s)) mat = "PMMA";
+  else for (var i = 0; i < IM_PRE.length; i++){ if (IM_PRE[i][0].test(s)){ mat = IM_PRE[i][1]; choc = !!IM_PRE[i][2]; s = s.replace(IM_PRE[i][0], ""); break; } }
+  if (!mat){ var w = /^([A-Z\-]+)(.*)$/.exec(s) || ["", s, ""]; mat = w[1]; s = w[2]; }
+  var m = /^\s*(\d+(?:[,.]\d+)?(?:-\d+(?:[,.]\d+)?)?)/.exec(s);
+  if (m){ ep = m[1].replace(/\./g, ","); s = s.slice(m[0].length); }
+  if (mat === "ALU COMPOSITE"){ var dm2 = /^\s*D(\d)\b/.exec(s); if (dm2){ g = " D" + dm2[1]; s = s.slice(dm2[0].length); } }
+  s = s.trim();
+  if (/\bKOMACEL\b/.test(s)){ mat = "PVC KOMACEL"; s = s.replace(/\bKOMACEL\b/, "").trim(); }
+  if (/\bCHOC\b/.test(s)){ choc = true; s = s.replace(/\bCHOC\b/, "").trim(); }
+  if (!ep && mat === "PMMA" && ctxEp) ep = ctxEp;
+  var coul = "", r;
+  if ((r = /\bRAL\s*(\d{4})(?:\s*[-\/]\s*(?:RAL\s*)?(\d{4}))?/.exec(s))) coul = "RAL " + r[1] + (r[2] ? " / RAL " + r[2] : "");
+  else if ((r = /\b(PERSPEX|ALTUGLAS|MADREPERLA)\b.*$/.exec(s))) coul = r[0].replace(/\b[A-Z]{3}DIF\b/g, " ").replace(/\s+/g, " ").trim();
+  else {
+    var tk = s ? s.split(" ") : [], c0 = tk.length ? IM_COL[tk[0]] : null;
+    if (c0){ coul = c0; tk = mat === "ALU COMPOSITE" ? tk.slice(1).filter(function(t){ return !/\d/.test(t); }) : []; if (tk.length) coul += " " + tk.join(" "); }
+    else coul = s;
+  }
+  if (choc && /^BLANC/.test(coul)) coul = coul.replace(/^BLANC/, "BLANC CHOC");
+  if (g) coul = (coul || "BLANC") + g;
+  return {mat:mat, ep:ep, coul:coul};
+}
+function imFmt(f){ var m = /(\d+)\s*[xX*]\s*(\d+)/.exec(String(f || "")); if (!m) return ""; var a = +m[1], b = +m[2]; return Math.max(a, b) + "x" + Math.min(a, b); }
+function imEp(e){ return String(e == null ? "" : e).replace(/\./g, ",").replace(/\s+/g, ""); }
+function imK(mat, ep, coul){ return plain(mat).trim() + "|" + imEp(ep) + "|" + plain(coul).replace(/\s+/g, " ").trim(); }
+function imParse(rows){
+  var h = -1, cM = -1, cD = -1, cQ = -1;
+  for (var i = 0; i < Math.min(rows.length, 30) && h < 0; i++){
+    var r = rows[i] || [];
+    for (var j = 0; j < r.length; j++){ var v = plain(r[j]); if (/^MATIERE/.test(v)){ h = i; cM = j; } }
+    if (h >= 0) r.forEach(function(x, j2){ var v2 = plain(x); if (/DIMENSION/.test(v2)) cD = j2; if (/STOCK/.test(v2)) cQ = j2; });
+  }
+  if (h < 0 || cQ < 0) return null;
+  var items = [], ctx = "";
+  for (var k = h + 1; k < rows.length; k++){
+    var row = rows[k] || [], nm = row[cM] == null ? "" : String(row[cM]).replace(/\s+/g, " ").trim();
+    if (!nm || nm === "-") continue;
+    var q = imQty(row[cQ]);
+    if (!q){ var cm = /PMMA\s*(\d+)/.exec(plain(nm)); if (cm) ctx = cm[1]; continue; }
+    var c = imCode(nm, ctx), fmt = cD >= 0 ? imFmt(row[cD]) : "";
+    items.push({row:k + 1, raw:nm, rawq:String(row[cQ]).replace(/\s+/g, " "), fmt:fmt, mat:c.mat, ep:c.ep, coul:c.coul, q:q});
+  }
+  return items;
+}
+/* rapprochement avec les lignes de l'appli (chutes de l'appli jamais touchees) */
+function imMatch(items){
+  var app = S.lines.filter(function(l){ return !l.chute; }), used = {}, res = {chg:[], same:0, chk:[], unk:[], abs:[]};
+  var g = {}, order = [], rest = [];
+  items.forEach(function(it){ var k = imK(it.mat, it.ep, it.coul) + "|" + it.fmt; if (!g[k]){ g[k] = {k:k, its:[]}; order.push(k); } g[k].its.push(it); });
+  function free(f){ return app.filter(function(l){ return !used[l.id] && f(l); }); }
+  function sum(its){ var n = 0, ok = true, ch = false, why = []; its.forEach(function(it){ if (it.q.n == null) ok = false; else n += it.q.n; if (!it.q.ok){ ok = false; if (it.q.why) why.push(it.q.why); } if (it.q.chute) ch = true; }); return {n:n, ok:ok, chute:ch, why:why.join(" ; ")}; }
+  order.forEach(function(k){
+    var gr = g[k], it0 = gr.its[0], k2 = imK(it0.mat, it0.ep, it0.coul);
+    var c1 = free(function(l){ return imK(l.mat, l.ep, l.coul) + "|" + imFmt(l.fmt) === k; });
+    if (c1.length && c1.length === gr.its.length && c1.length > 1){
+      c1.forEach(function(l, i){ var s1 = sum([gr.its[i]]); used[l.id] = 1; push(l, [gr.its[i]], s1, "", false); });
+      return;
+    }
+    var s = sum(gr.its);
+    if (c1.length){ c1.forEach(function(l){ used[l.id] = 1; }); push(c1[0], gr.its, s, c1.length > 1 ? c1.length + " lignes identiques dans l'appli, " + gr.its.length + " dans le fichier : tout va sur la 1re" : (gr.its.length > 1 ? gr.its.length + " lignes identiques dans le fichier, additionnées" : ""), false); return; }
+    rest.push(k);
+  });
+  /* 2e passe : seulement apres tous les rapprochements exacts */
+  rest.forEach(function(k){
+    var gr = g[k], it0 = gr.its[0], k2 = imK(it0.mat, it0.ep, it0.coul), s = sum(gr.its);
+    var c2 = free(function(l){ return imK(l.mat, l.ep, l.coul) === k2; });
+    if (c2.length){ used[c2[0].id] = 1; push(c2[0], gr.its, s, "format différent : appli " + (fmtShow(c2[0].fmt) || "vide") + ", fichier " + (fmtShow(it0.fmt) || "vide"), !!it0.fmt); return; }
+    var c3 = free(function(l){ return plain(l.mat) === plain(it0.mat) && plain(l.coul).replace(/\s+/g, " ").trim() === plain(it0.coul).replace(/\s+/g, " ").trim() && (!imEp(l.ep) || !it0.ep) && (!it0.fmt || !l.fmt || imFmt(l.fmt) === it0.fmt); });
+    if (c3.length){ used[c3[0].id] = 1; push(c3[0], gr.its, s, "épaisseur : appli " + (c3[0].ep || "vide") + ", fichier " + (it0.ep || "vide"), false); return; }
+    res.unk.push({its:gr.its, s:s, on:s.ok && s.n > 0, n:s.n});
+  });
+  function push(l, its, s, why, fixFmt){
+    var w = [why, s.why].filter(Boolean).join(" ; ");
+    if (!w && s.ok){ if (s.n === l.qty) res.same++; else res.chg.push({l:l, its:its, s:s, on:true, n:s.n}); }
+    else res.chk.push({l:l, its:its, s:s, why:w, on:s.ok && s.n != null, n:s.n, fixFmt:fixFmt});
+  }
+  res.abs = app.filter(function(l){ return !used[l.id]; });
+  return res;
+}
+function imLoad(si){
+  var sh = IM.sheets[si], items = imParse(sh.rows);
+  IM.si = si; IM.err = items ? "" : "Pas de colonne « Matière » / « Stock » dans cet onglet.";
+  IM.items = items || []; IM.res = items ? imMatch(items) : {chg:[], same:0, chk:[], unk:[], abs:[]};
+}
+function xlsImport(f){
+  toast("Lecture du fichier…", false);
+  f.arrayBuffer().then(xlsRead).then(function(sh){
+    if (!sh.length) throw new Error("vide");
+    IM = {file:f.name, sheets:sh}; imLoad(xlsLatest(sh)); DV = null; renderImp(); showSh2(); $("#toast").hidden = true;
+  }).catch(function(e){ toast(e && e.message === "nodecomp" ? "Navigateur trop ancien pour lire un Excel : mets Chrome à jour." : "Fichier Excel non reconnu (.xlsx attendu).", false); });
+}
+function imTot(){ var r = IM.res, n = 0; r.chg.concat(r.chk, r.unk).forEach(function(x){ if (x.on && x.n != null) n++; }); return n; }
+function imSrc(its){ return its.map(function(it){ return 'ligne ' + it.row + ' : ' + esc(it.raw) + ' · « ' + esc(it.rawq) + ' »'; }).join("<br>"); }
+function imRow(x, grp, i, lbl, sub){
+  return '<div class="row"><input type="checkbox" data-ch="imon" data-g="' + grp + '" data-i="' + i + '"' + (x.on ? " checked" : "") + ' aria-label="Appliquer"><div class="info"><div class="t" style="font-weight:bold;overflow-wrap:anywhere">' + lbl + '</div><div class="s" style="font-size:12px;color:var(--muted)">' + sub + '</div></div><input class="qi" inputmode="numeric" data-ch="imq" data-g="' + grp + '" data-i="' + i + '" value="' + (x.n == null ? "" : x.n) + '" aria-label="Quantité"></div>';
+}
+function renderImp(){
+  var r = IM.res, h = '<h2>Import inventaire Excel</h2>';
+  h += '<div class="field"><label for="imsh">Onglet lu (le plus récent par défaut) · ' + esc(IM.file) + '</label><select id="imsh" data-ch="imsh">' + IM.sheets.map(function(s, i){ return '<option value="' + i + '"' + (i === IM.si ? " selected" : "") + '>' + esc(s.name) + '</option>'; }).join("") + '</select></div>';
+  if (IM.err){ h += '<div class="err">' + esc(IM.err) + '</div><div class="btns"><button class="btn" type="button" data-a="close2">Fermer</button></div>'; $("#sh2p").innerHTML = h; return; }
+  h += '<p style="font-size:13px;color:var(--muted);margin:0 0 10px">' + IM.items.length + ' lignes lues. Les quantités du fichier <b>remplacent</b> celles de l\'appli. Les chutes de l\'appli ne sont jamais modifiées.</p>';
+  h += '<div class="set"><h3>À vérifier (' + r.chk.length + ')</h3>' + (r.chk.length ? '<p>Cochée = appliquée. Corrige la quantité si besoin.</p>' + r.chk.map(function(x, i){ return imRow(x, "chk", i, esc(label(x.l)), '<b style="color:var(--warn)">' + esc(x.why) + '</b><br>appli ' + x.l.qty + (x.s.chute ? ' · chute signalée' : '') + '<br>' + imSrc(x.its)); }).join("") : '<p>Rien.</p>') + '</div>';
+  h += '<div class="set"><h3>Inconnues de l\'appli (' + r.unk.length + ')</h3>' + (r.unk.length ? '<p>Cochée = la ligne est créée dans l\'appli.</p>' + r.unk.map(function(x, i){ var it = x.its[0]; return imRow(x, "unk", i, esc((it.mat + " " + (it.ep ? it.ep + " mm " : "") + it.coul + " " + fmtShow(it.fmt)).replace(/\s+/g, " ")), (x.s.chute ? 'chute signalée · ' : '') + (x.s.why ? esc(x.s.why) + '<br>' : '') + imSrc(x.its)); }).join("") : '<p>Aucune.</p>') + '</div>';
+  h += '<div class="set"><h3>À mettre à jour (' + r.chg.length + ')</h3>' + (r.chg.length ? r.chg.map(function(x, i){ return imRow(x, "chg", i, esc(label(x.l)), 'appli ' + x.l.qty + ' → fichier ' + x.s.n + (x.s.chute ? ' · chute signalée' : '') + '<br>' + imSrc(x.its)); }).join("") : '<p>Aucune.</p>') + (r.same ? '<p style="margin:6px 0 0">' + r.same + ' ligne' + (r.same > 1 ? "s" : "") + ' déjà à jour.</p>' : '') + '</div>';
+  h += '<div class="set"><h3>Dans l\'appli, absentes du fichier (' + r.abs.length + ')</h3><p>Pas touchées. Vérifie qu\'il n\'y a pas d\'erreur de nom.</p>' + r.abs.map(function(l){ return '<div class="s" style="font-size:13px;padding:3px 0">' + esc(label(l)) + ' · ' + l.qty + '</div>'; }).join("") + '</div>';
+  var n = imTot();
+  h += '<div class="btns"><button class="btn" type="button" data-a="close2">Annuler</button><button class="btn main" type="button" data-a="imok"' + (n ? "" : " disabled") + '>Appliquer (' + n + ' ligne' + (n > 1 ? "s" : "") + ')</button></div>';
+  $("#sh2p").innerHTML = h;
+}
+CH.imsh = function(t){ imLoad(parseInt(t.value, 10)); renderImp(); };
+CH.imon = function(t){ IM.res[t.dataset.g][+t.dataset.i].on = t.checked; renderImp(); };
+CH.imq = function(t, e){ var x = IM.res[t.dataset.g][+t.dataset.i], v = t.value.trim(); x.n = v === "" ? null : Math.max(0, num(v, 0)); if (e.type === "change"){ if (x.n != null) x.on = true; renderImp(); } };
+A.imok = function(){
+  var r = IM.res, now = Date.now(), tag = " (import " + IM.sheets[IM.si].name + ")", n = 0;
+  snapshot();
+  function upd(x){
+    if (!x.on || x.n == null) return; var l = byId(x.l.id); if (!l) return;
+    if (x.fixFmt) l.fmt = x.its[0].fmt;
+    var d = x.n - l.qty; l.qty = x.n; n++;
+    if (d !== 0) S.log.unshift({t:now, id:l.id, lbl:label(l), k:"comptage", d:d, q:x.n, imp:1});
+  }
+  r.chg.forEach(upd); r.chk.forEach(upd);
+  r.unk.forEach(function(x){
+    if (!x.on || x.n == null) return; var it = x.its[0], md = S.matDef[it.mat] || {};
+    var l = {id:uid(), mat:it.mat, ep:it.ep, coul:it.coul, fmt:it.fmt, qty:x.n, seuil:null, note:it.raw + tag, pend:0, plan:0, fam:"", chute:false, sup:md.sup || "", loc:JSON.parse(JSON.stringify(md.loc || []))};
+    S.lines.push(l); n++;
+    S.log.unshift({t:now, id:l.id, lbl:label(l), k:"comptage", d:x.n, q:x.n, imp:1});
+  });
+  S.lastImp = {t:now, sheet:IM.sheets[IM.si].name, file:IM.file};
+  save(); IM = null; closeSh2(); renderBadge(); toast("Import appliqué : " + n + " ligne" + (n > 1 ? "s" : ""), true);
+};
+
 /* ---------- calendrier ---------- */
 var CAL = {y:0, m:0, sel:""};
 function p2(n){ return (n < 10 ? "0" : "") + n; }
@@ -1257,7 +1470,7 @@ function evHtml(x){
     var tot = x.o.items.reduce(function(a, i){ return a + i.qty; }, 0);
     return '<div class="ev"><div class="d">' + hm(x.t) + '</div><div class="l"><b>' + (x.o.urgent ? "Commande URGENTE" : "Commande") + '</b><br>' + x.o.items.map(function(i){ return esc(i.lbl) + ' : ' + i.qty; }).join("<br>") + '</div><div class="v cmd">' + tot + '</div></div>';
   }
-  var e = x.e, cls = e.k === "sortie" ? "neg" : (e.k === "entree" ? "pos" : ""), nm = e.k === "comptage" ? "comptage" : (e.k === "entree" ? "entrée" : "sortie");
+  var e = x.e, cls = e.k === "sortie" ? "neg" : (e.k === "entree" ? "pos" : ""), nm = e.k === "comptage" ? (e.imp ? "import Excel" : "comptage") : (e.k === "entree" ? "entrée" : "sortie");
   return '<div class="ev"><div class="d">' + hm(x.t) + '</div><div class="l">' + esc(e.lbl) + '<br><span style="color:var(--muted);font-size:12px">' + nm + ' · reste ' + e.q + '</span></div><div class="v ' + cls + '">' + (e.d > 0 ? "+" : "") + e.d + '</div></div>';
 }
 function renderCal(){
