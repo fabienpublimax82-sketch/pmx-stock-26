@@ -1,5 +1,5 @@
 /* Cache hors ligne du site Teintes. Changer VERSION a chaque nouvelle version de index.html. */
-var VERSION = "pmx-teintes-t2";
+var VERSION = "pmx-teintes-t3";
 var FILES = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", function(e){
   e.waitUntil(caches.open(VERSION).then(function(c){ return c.addAll(FILES); }).then(function(){ return self.skipWaiting(); }));
